@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบติดตามโต๊ะ-เก้าอี้ | Office Desk Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Sarabun', sans-serif; }
+    body { background: #f1f5f9; }
+
+    /* Desk status cards */
+    .desk-available { background: linear-gradient(135deg,#ecfdf5,#d1fae5); border: 2px solid #10b981; }
+    .desk-occupied  { background: linear-gradient(135deg,#fff1f2,#ffe4e6); border: 2px solid #ef4444; }
+    .desk-damaged   { background: linear-gradient(135deg,#fffbeb,#fef3c7); border: 2px solid #f59e0b; }
+
+    .desk-card { transition: transform .18s ease, box-shadow .18s ease; cursor: pointer; }
+    .desk-card:hover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(0,0,0,.12); }
+
+    /* Sidebar nav items */
+    .nav-item { transition: background .12s ease; cursor: pointer; }
+    .nav-item:hover:not(.active) { background: #eff6ff; color: #1d4ed8; }
+    .nav-item.active { background: #2563eb; color: #fff; }
+
+    /* Badges */
+    .badge-admin       { background:#ede9fe; color:#5b21b6; }
+    .badge-user        { background:#dbeafe; color:#1e40af; }
+    .badge-maintenance { background:#dcfce7; color:#166534; }
+    .badge-available   { background:#d1fae5; color:#065f46; }
+    .badge-occupied    { background:#fee2e2; color:#991b1b; }
+    .badge-damaged     { background:#fef3c7; color:#92400e; }
+
+    /* Modal overlay */
+    .modal-bg { backdrop-filter: blur(4px); background: rgba(0,0,0,.45); }
+
+    /* Animations */
+    .fade-in { animation: fadeIn .25s ease; }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* My-desk highlight ring */
+    .my-desk-ring { box-shadow: 0 0 0 3px #3b82f6, 0 6px 20px rgba(59,130,246,.35); }
+  </style>
+</head>
+<body class="min-h-screen">
+
+<!-- ══════════════════════════════════════════
+     LOGIN PAGE
+══════════════════════════════════════════ -->
+<div id="loginPage" class="min-h-screen bg-gradient-to-br from-blue-700 via-blue-600 to-indigo-700 flex items-center justify-center p-4">
+  <div class="w-full max-w-md">
+
+    <!-- Logo -->
+    <div class="text-center mb-8">
+      <div class="inline-flex items-center justify-center w-20 h-20 bg-white rounded-2xl shadow-xl mb-4">
+        <i class="fas fa-chair text-blue-600 text-4xl"></i>
+      </div>
+      <h1 class="text-3xl font-bold text-white tracking-tight">ระบบติดตามโต๊ะ-เก้าอี้</h1>
+      <p class="text-blue-200 mt-1 text-sm">Office Desk &amp; Chair Tracking System</p>
+    </div>
+
+    <!-- Card -->
+    <div class="bg-white/95 backdrop-blur rounded-2xl shadow-2xl p-8">
+      <h2 class="text-xl font-semibold text-gray-800 mb-6">เข้าสู่ระบบ</h2>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">ชื่อผู้ใช้งาน</label>
+          <div class="relative">
+            <i class="fas fa-user absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+            <input id="loginUser" type="text" placeholder="กรอกชื่อผู้ใช้งาน"
+              class="w-full pl-9 pr-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">รหัสผ่าน</label>
+          <div class="relative">
+            <i class="fas fa-lock absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+            <input id="loginPass" type="password" placeholder="กรอกรหัสผ่าน"
+              class="w-full pl-9 pr-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+          </div>
+        </div>
+        <div id="loginErr" class="hidden bg-red-50 border border-red-100 text-red-600 text-sm p-3 rounded-xl flex items-center gap-2">
+          <i class="fas fa-exclamation-circle"></i> ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง
+        </div>
+        <button onclick="doLogin()"
+          class="w-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-semibold py-3 rounded-xl transition flex items-center justify-center gap-2">
+          <i class="fas fa-sign-in-alt"></i> เข้าสู่ระบบ
+        </button>
+      </div>
+
+      <!-- Demo accounts -->
+      <div class="mt-6 pt-5 border-t border-gray-100">
+        <p class="text-xs text-gray-400 font-medium uppercase tracking-wide mb-3">บัญชีทดสอบ (รหัสผ่าน: 1234)</p>
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="fill('admin','1234')" class="p-3 bg-purple-50 hover:bg-purple-100 rounded-xl text-center transition">
+            <i class="fas fa-user-shield text-purple-600 block text-lg mb-1"></i>
+            <p class="text-xs font-semibold text-purple-700">admin</p>
+            <p class="text-xs text-gray-400">ผู้ดูแลระบบ</p>
+          </button>
+          <button onclick="fill('user1','1234')" class="p-3 bg-blue-50 hover:bg-blue-100 rounded-xl text-center transition">
+            <i class="fas fa-user text-blue-600 block text-lg mb-1"></i>
+            <p class="text-xs font-semibold text-blue-700">user1</p>
+            <p class="text-xs text-gray-400">ผู้ใช้งาน</p>
+          </button>
+          <button onclick="fill('tech1','1234')" class="p-3 bg-green-50 hover:bg-green-100 rounded-xl text-center transition">
+            <i class="fas fa-tools text-green-600 block text-lg mb-1"></i>
+            <p class="text-xs font-semibold text-green-700">tech1</p>
+            <p class="text-xs text-gray-400">ช่างซ่อม</p>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     DASHBOARD
+══════════════════════════════════════════ -->
+<div id="dashPage" class="hidden min-h-screen flex flex-col">
+
+  <!-- Top Navigation -->
+  <header class="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm">
+    <div class="flex items-center justify-between px-4 py-3 gap-3">
+      <!-- Left -->
+      <div class="flex items-center gap-3">
+        <button onclick="toggleSidebar()" class="p-2 rounded-lg hover:bg-gray-100 text-gray-500 transition">
+          <i class="fas fa-bars"></i>
+        </button>
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center flex-shrink-0">
+            <i class="fas fa-chair text-white text-sm"></i>
+          </div>
+          <div class="hidden sm:block">
+            <p class="font-bold text-gray-800 text-sm leading-none">ระบบติดตามโต๊ะ-เก้าอี้</p>
+            <p class="text-xs text-gray-400">Office Desk Tracker</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right -->
+      <div class="flex items-center gap-2">
+        <!-- Quick stats (md+) -->
+        <div class="hidden md:flex items-center gap-3 mr-2">
+          <div class="flex items-center gap-1 text-sm text-gray-500">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+            <span id="hAvail">--</span>
+          </div>
+          <div class="flex items-center gap-1 text-sm text-gray-500">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-500 inline-block"></span>
+            <span id="hOcc">--</span>
+          </div>
+          <div class="flex items-center gap-1 text-sm text-gray-500">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
+            <span id="hDam">--</span>
+          </div>
+        </div>
+        <!-- User pill -->
+        <div class="flex items-center gap-2 bg-gray-50 border border-gray-100 rounded-xl px-3 py-1.5">
+          <div id="hUserAvatar" class="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center text-base leading-none select-none">👤</div>
+          <div class="hidden sm:block">
+            <p id="hUserName" class="text-sm font-semibold text-gray-800 leading-none">--</p>
+            <p id="hUserRole" class="text-xs text-gray-400">--</p>
+          </div>
+        </div>
+        <button onclick="doLogout()" title="ออกจากระบบ"
+          class="p-2 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 transition">
+          <i class="fas fa-sign-out-alt"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="flex flex-1 overflow-hidden" style="height: calc(100vh - 57px)">
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="w-60 bg-white border-r border-gray-200 flex-shrink-0 flex flex-col overflow-hidden">
+
+      <!-- Section tabs -->
+      <div class="p-2.5 border-b border-gray-100 flex-shrink-0">
+        <div class="flex gap-1 bg-gray-100 rounded-xl p-1">
+          <button onclick="setSection('desk')" id="tabDesk"
+            class="flex-1 py-1.5 text-xs font-medium rounded-lg bg-white text-gray-700 shadow-sm transition">
+            <i class="fas fa-th-large mr-1 text-blue-500"></i>โต๊ะ
+          </button>
+          <button onclick="setSection('map')" id="tabMap"
+            class="flex-1 py-1.5 text-xs font-medium rounded-lg text-gray-500 hover:text-gray-700 transition">
+            <i class="fas fa-map-marked-alt mr-1"></i>แผนที่
+          </button>
+          <button onclick="setSection('report')" id="tabReport"
+            class="flex-1 py-1.5 text-xs font-medium rounded-lg text-gray-500 hover:text-gray-700 transition">
+            <i class="fas fa-chart-pie mr-1"></i>รายงาน
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable area -->
+      <div class="flex-1 overflow-y-auto">
+
+        <!-- Building Tree -->
+        <div class="p-2.5">
+          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5 px-2">ตำแหน่ง</p>
+          <div id="buildTree"></div>
+        </div>
+
+        <!-- Status filter -->
+        <div class="px-2.5 pb-2.5 border-t border-gray-100 pt-2.5 mt-1">
+          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5 px-2">สถานะ</p>
+          <div class="space-y-0.5">
+            <button onclick="setFilter('all')" id="fAll" class="nav-item active w-full text-left px-3 py-2 rounded-lg text-sm flex items-center justify-between">
+              <span><i class="fas fa-border-all mr-2 text-gray-400"></i>ทั้งหมด</span>
+              <span id="cAll" class="text-xs bg-gray-200 text-gray-600 rounded-full px-2">--</span>
+            </button>
+            <button onclick="setFilter('available')" id="fAvailable" class="nav-item w-full text-left px-3 py-2 rounded-lg text-sm flex items-center justify-between">
+              <span><i class="fas fa-circle text-emerald-500 mr-2 text-xs"></i>ว่าง</span>
+              <span id="cAvail" class="text-xs bg-emerald-100 text-emerald-700 rounded-full px-2">--</span>
+            </button>
+            <button onclick="setFilter('occupied')" id="fOccupied" class="nav-item w-full text-left px-3 py-2 rounded-lg text-sm flex items-center justify-between">
+              <span><i class="fas fa-circle text-red-500 mr-2 text-xs"></i>ไม่ว่าง</span>
+              <span id="cOcc" class="text-xs bg-red-100 text-red-700 rounded-full px-2">--</span>
+            </button>
+            <button onclick="setFilter('damaged')" id="fDamaged" class="nav-item w-full text-left px-3 py-2 rounded-lg text-sm flex items-center justify-between">
+              <span><i class="fas fa-circle text-amber-400 mr-2 text-xs"></i>เสียหาย</span>
+              <span id="cDam" class="text-xs bg-amber-100 text-amber-700 rounded-full px-2">--</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Admin Section -->
+        <div id="adminNav" class="hidden px-2.5 pb-3 border-t border-gray-100 pt-2.5">
+          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5 px-2">ผู้ดูแลระบบ</p>
+          <button onclick="setSection('users')" class="nav-item w-full text-left px-3 py-2 rounded-lg text-sm">
+            <i class="fas fa-users mr-2 text-purple-500"></i>จัดการผู้ใช้งาน
+          </button>
+          <button onclick="setSection('overview')" class="nav-item w-full text-left px-3 py-2 rounded-lg text-sm">
+            <i class="fas fa-sitemap mr-2 text-indigo-400"></i>ภาพรวมอาคาร
+          </button>
+        </div>
+
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 overflow-y-auto p-4">
+
+      <!-- ── DESK SECTION ── -->
+      <div id="secDesk" class="fade-in">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 id="contTitle" class="text-xl font-bold text-gray-800">ทั้งหมด</h2>
+            <p id="contCrumb" class="text-xs text-gray-400 mt-0.5">ทุกอาคาร → ทุกชั้น → ทุกแผนก</p>
+          </div>
+          <div class="flex gap-2 items-center">
+            <div class="relative">
+              <input id="searchBox" oninput="renderDesks()" type="text" placeholder="ค้นหาโต๊ะ / ชื่อ..."
+                class="pl-8 pr-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-400 w-36 transition">
+              <i class="fas fa-search absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+            </div>
+            <button id="addBtn" onclick="openAddModal()"
+              class="hidden bg-blue-600 hover:bg-blue-700 text-white text-sm px-4 py-2 rounded-xl flex items-center gap-1.5 transition">
+              <i class="fas fa-plus"></i>เพิ่มโต๊ะ
+            </button>
+          </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+          <div class="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+            <p class="text-xs text-gray-400 font-medium uppercase tracking-wide">ทั้งหมด</p>
+            <p id="sTotal" class="text-3xl font-bold text-gray-800 mt-1">--</p>
+            <p class="text-xs text-gray-300 mt-1"><i class="fas fa-chair mr-1"></i>โต๊ะ</p>
+          </div>
+          <div class="bg-white rounded-xl p-4 shadow-sm border border-emerald-100">
+            <p class="text-xs text-emerald-600 font-medium uppercase tracking-wide">ว่าง</p>
+            <p id="sAvail" class="text-3xl font-bold text-emerald-600 mt-1">--</p>
+            <p class="text-xs text-gray-300 mt-1"><i class="fas fa-check-circle mr-1 text-emerald-300"></i>พร้อมใช้</p>
+          </div>
+          <div class="bg-white rounded-xl p-4 shadow-sm border border-red-100">
+            <p class="text-xs text-red-500 font-medium uppercase tracking-wide">ไม่ว่าง</p>
+            <p id="sOcc" class="text-3xl font-bold text-red-500 mt-1">--</p>
+            <p class="text-xs text-gray-300 mt-1"><i class="fas fa-user mr-1 text-red-300"></i>กำลังใช้งาน</p>
+          </div>
+          <div class="bg-white rounded-xl p-4 shadow-sm border border-amber-100">
+            <p class="text-xs text-amber-500 font-medium uppercase tracking-wide">เสียหาย</p>
+            <p id="sDam" class="text-3xl font-bold text-amber-500 mt-1">--</p>
+            <p class="text-xs text-gray-300 mt-1"><i class="fas fa-exclamation-triangle mr-1 text-amber-300"></i>รอซ่อม</p>
+          </div>
+        </div>
+
+        <!-- Grid -->
+        <div id="deskGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3"></div>
+        <div id="emptyMsg" class="hidden text-center py-16">
+          <i class="fas fa-search text-5xl text-gray-200 mb-3"></i>
+          <p class="text-gray-400 font-medium">ไม่พบโต๊ะที่ตรงเงื่อนไข</p>
+          <p class="text-gray-300 text-sm mt-1">ลองเปลี่ยนตัวกรองหรือค้นหาใหม่</p>
+        </div>
+      </div>
+
+      <!-- ── MAP SECTION ── -->
+      <div id="secMap" class="hidden fade-in">
+        <h2 class="text-xl font-bold text-gray-800 mb-4">แผนผังโต๊ะ</h2>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+          <div id="mapContent"></div>
+        </div>
+      </div>
+
+      <!-- ── REPORT SECTION ── -->
+      <div id="secReport" class="hidden fade-in">
+        <h2 class="text-xl font-bold text-gray-800 mb-4">รายงานสรุป</h2>
+        <div id="reportContent"></div>
+      </div>
+
+      <!-- ── USERS SECTION (admin) ── -->
+      <div id="secUsers" class="hidden fade-in">
+        <h2 class="text-xl font-bold text-gray-800 mb-4">จัดการผู้ใช้งาน</h2>
+        <div id="usersContent" class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden"></div>
+      </div>
+
+      <!-- ── OVERVIEW SECTION (admin) ── -->
+      <div id="secOverview" class="hidden fade-in">
+        <h2 class="text-xl font-bold text-gray-800 mb-4">ภาพรวมอาคาร</h2>
+        <div id="overviewContent"></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     DESK ACTION MODAL
+══════════════════════════════════════════ -->
+<div id="deskModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+  <div class="modal-bg absolute inset-0" onclick="closeDesk()"></div>
+  <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm fade-in overflow-hidden">
+    <!-- Header (colored by status) -->
+    <div id="mHead" class="p-5 bg-gray-50">
+      <div class="flex items-start justify-between">
+        <div class="flex items-center gap-3">
+          <div id="mIcon" class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl bg-white shadow-sm">🪑</div>
+          <div>
+            <h3 id="mDeskId" class="text-lg font-bold text-gray-800">--</h3>
+            <p id="mDeskLoc" class="text-xs text-gray-500 mt-0.5">--</p>
+          </div>
+        </div>
+        <button onclick="closeDesk()" class="p-1.5 hover:bg-white/80 rounded-lg text-gray-400 transition">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+    </div>
+    <!-- Body -->
+    <div class="p-5 space-y-3">
+      <!-- Status row -->
+      <div class="flex items-center justify-between px-3 py-2.5 bg-gray-50 rounded-xl">
+        <span class="text-sm text-gray-500">สถานะ</span>
+        <span id="mStatus" class="text-sm font-semibold px-3 py-1 rounded-full">--</span>
+      </div>
+      <!-- User row -->
+      <div id="mUserRow" style="display:none" class="flex items-center justify-between px-3 py-2.5 bg-gray-50 rounded-xl">
+        <span class="text-sm text-gray-500">ผู้ใช้งาน</span>
+        <span id="mUser" class="text-sm font-medium text-gray-800">--</span>
+      </div>
+      <!-- Notes row -->
+      <div id="mNotesRow" style="display:none" class="px-3 py-2.5 bg-amber-50 rounded-xl">
+        <p class="text-xs text-amber-600 font-medium mb-0.5">รายละเอียดความเสียหาย</p>
+        <p id="mNotes" class="text-sm text-gray-700">--</p>
+      </div>
+      <!-- Textarea (maintenance / admin damage input) -->
+      <div id="mTextRow" style="display:none">
+        <label class="text-sm text-gray-600 block mb-1">รายละเอียดความเสียหาย</label>
+        <textarea id="mText" rows="2"
+          class="w-full border border-gray-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none"
+          placeholder="ระบุสาเหตุ / ตำแหน่งที่เสียหาย..."></textarea>
+      </div>
+      <!-- Action buttons -->
+      <div id="mActions" class="flex flex-col gap-2 pt-1"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     ADD DESK MODAL (admin)
+══════════════════════════════════════════ -->
+<div id="addModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+  <div class="modal-bg absolute inset-0" onclick="closeAdd()"></div>
+  <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm fade-in">
+    <div class="p-5 border-b border-gray-100 flex items-center justify-between">
+      <h3 class="font-bold text-gray-800">เพิ่มโต๊ะใหม่</h3>
+      <button onclick="closeAdd()" class="p-1.5 hover:bg-gray-100 rounded-lg text-gray-400"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="p-5 space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">อาคาร</label>
+        <select id="aBldg" onchange="refreshFloor()" class="w-full border border-gray-200 rounded-xl p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"></select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">ชั้น</label>
+        <select id="aFloor" onchange="refreshDept()" class="w-full border border-gray-200 rounded-xl p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"></select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">แผนก</label>
+        <select id="aDept" class="w-full border border-gray-200 rounded-xl p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"></select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">จำนวนโต๊ะที่ต้องการเพิ่ม</label>
+        <input id="aCount" type="number" value="1" min="1" max="30"
+          class="w-full border border-gray-200 rounded-xl p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button onclick="closeAdd()" class="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50 transition">ยกเลิก</button>
+        <button onclick="confirmAdd()" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-medium transition">เพิ่มโต๊ะ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast" class="hidden fixed bottom-5 right-5 z-50">
+  <div id="toastBox" class="bg-gray-900 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-3 min-w-56 fade-in">
+    <i id="toastIcon" class="fas fa-check-circle text-emerald-400 text-lg"></i>
+    <span id="toastMsg" class="text-sm font-medium">--</span>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════ -->
+<script>
+// ─────────────────────────────────────────
+// INITIAL DATA
+// ─────────────────────────────────────────
+function mkDesks(prefix, n, occIdx=[], damIdx=[]) {
+  return Array.from({length:n},(_,i)=>{
+    const num = String(i+1).padStart(3,'0');
+    const id  = `${prefix}-D${num}`;
+    let status = 'available', occupiedBy=null, notes='';
+    if(damIdx.includes(i)){ status='damaged'; notes='รอการตรวจสอบ'; }
+    else if(occIdx.includes(i)){ status='occupied'; }
+    return { id, number:`D${num}`, status, occupiedBy, notes, reportedBy:null, ts:new Date().toISOString() };
+  });
+}
+
+let DB = {
+  buildings: [
+    { id:'bA', name:'อาคาร A', floors:[
+      { id:'bA1', name:'ชั้น 1', depts:[
+        { id:'bA1-IT',  name:'แผนก IT',               desks: mkDesks('bA1-IT',  10,[0,2,4,6],[8]) },
+        { id:'bA1-HR',  name:'แผนก ทรัพยากรบุคคล',   desks: mkDesks('bA1-HR',  8, [1,3,5],[]) },
+      ]},
+      { id:'bA2', name:'ชั้น 2', depts:[
+        { id:'bA2-FIN', name:'แผนก การเงิน',           desks: mkDesks('bA2-FIN', 12,[0,1,3,5,8,10],[2,9]) },
+        { id:'bA2-ACC', name:'แผนก บัญชี',             desks: mkDesks('bA2-ACC', 10,[2,4,7],[0]) },
+      ]},
+      { id:'bA3', name:'ชั้น 3', depts:[
+        { id:'bA3-MGT', name:'แผนก บริหาร',            desks: mkDesks('bA3-MGT', 6, [0,1,2,3],[]) },
+      ]},
+    ]},
+    { id:'bB', name:'อาคาร B', floors:[
+      { id:'bB1', name:'ชั้น 1', depts:[
+        { id:'bB1-MKT', name:'แผนก การตลาด',           desks: mkDesks('bB1-MKT', 14,[0,2,4,6,8,10,12],[3,11]) },
+        { id:'bB1-OPS', name:'แผนก ปฏิบัติการ',        desks: mkDesks('bB1-OPS', 10,[1,3,5],[0]) },
+      ]},
+      { id:'bB2', name:'ชั้น 2', depts:[
+        { id:'bB2-CS',  name:'แผนก ลูกค้าสัมพันธ์',   desks: mkDesks('bB2-CS',  16,[0,1,3,5,7,9,11,13],[2,6,14]) },
+      ]},
+    ]},
+  ],
+  users: [
+    { id:'u1', username:'admin', password:'1234', name:'ผู้ดูแลระบบ',       role:'admin',       dept:'-',              avatar:'👑' },
+    { id:'u2', username:'user1', password:'1234', name:'สมชาย ใจดี',        role:'user',        dept:'แผนก IT',        avatar:'👨' },
+    { id:'u3', username:'user2', password:'1234', name:'สมหญิง รักดี',      role:'user',        dept:'แผนก HR',        avatar:'👩' },
+    { id:'u4', username:'tech1', password:'1234', name:'ช่างสมศักดิ์ แข็งแรง', role:'maintenance', dept:'ทีมซ่อมบำรุง',  avatar:'🔧' },
+    { id:'u5', username:'user3', password:'1234', name:'ประยูร มาดี',        role:'user',        dept:'แผนก การเงิน',  avatar:'👨‍💼' },
+  ]
+};
+
+// Assign realistic users to occupied desks
+(()=>{
+  const pool=['u2','u3','u5']; let i=0;
+  allDesks().forEach(d=>{ if(d.status==='occupied'){ d.occupiedBy=pool[i++%pool.length]; } });
+  allDesks().filter(d=>d.status==='damaged').forEach(d=>{ d.reportedBy='u4'; });
+})();
+
+function saveDB(){ try{ localStorage.setItem('deskDB', JSON.stringify(DB)); }catch(e){} }
+function loadDB(){ try{ const s=localStorage.getItem('deskDB'); if(s) DB=JSON.parse(s); }catch(e){} }
+
+// ─────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────
+let S = { me:null, bldg:'all', floor:'all', dept:'all', filter:'all', section:'desk', sidebar:true, modalDesk:null };
+
+// ─────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────
+function allDesks(){
+  const r=[];
+  DB.buildings.forEach(b=>b.floors.forEach(f=>f.depts.forEach(d=>d.desks.forEach(dk=>{
+    r.push({...dk, bId:b.id,fId:f.id,dId:d.id, bName:b.name,fName:f.name,dName:d.name});
+  }))));
+  return r;
+}
+function deskById(id){
+  for(const b of DB.buildings)for(const f of b.floors)for(const d of f.depts){
+    const dk=d.desks.find(x=>x.id===id);
+    if(dk) return {desk:dk,b,f,d};
+  }
+  return null;
+}
+function deptById(id){
+  for(const b of DB.buildings)for(const f of b.floors){
+    const d=f.depts.find(x=>x.id===id);
+    if(d) return {d,b,f};
+  }
+  return null;
+}
+function userById(id){ return DB.users.find(u=>u.id===id)||null; }
+function roleTxt(r){ return {admin:'ผู้ดูแลระบบ',user:'ผู้ใช้งาน',maintenance:'ช่างซ่อมบำรุง'}[r]||r; }
+function statusTxt(s){ return {available:'ว่าง',occupied:'ไม่ว่าง',damaged:'เสียหาย'}[s]||s; }
+
+function filteredDesks(){
+  const q=(document.getElementById('searchBox')?.value||'').toLowerCase().trim();
+  return allDesks().filter(dk=>{
+    if(S.bldg!=='all'&&dk.bId!==S.bldg)return false;
+    if(S.floor!=='all'&&dk.fId!==S.floor)return false;
+    if(S.dept!=='all'&&dk.dId!==S.dept)return false;
+    if(S.filter!=='all'&&dk.status!==S.filter)return false;
+    if(q){
+      const u=dk.occupiedBy?userById(dk.occupiedBy):null;
+      const ok=dk.id.toLowerCase().includes(q)||dk.number.toLowerCase().includes(q)||
+               dk.dName.toLowerCase().includes(q)||(u&&u.name.toLowerCase().includes(q));
+      if(!ok)return false;
+    }
+    return true;
+  });
+}
+
+function scopedDesks(){
+  return allDesks().filter(dk=>{
+    if(S.bldg!=='all'&&dk.bId!==S.bldg)return false;
+    if(S.floor!=='all'&&dk.fId!==S.floor)return false;
+    if(S.dept!=='all'&&dk.dId!==S.dept)return false;
+    return true;
+  });
+}
+
+// ─────────────────────────────────────────
+// AUTH
+// ─────────────────────────────────────────
+function doLogin(){
+  const u=document.getElementById('loginUser').value.trim();
+  const p=document.getElementById('loginPass').value;
+  const found=DB.users.find(x=>x.username===u&&x.password===p);
+  if(found){
+    S.me=found;
+    document.getElementById('loginErr').classList.add('hidden');
+    showDash();
+  } else {
+    document.getElementById('loginErr').classList.remove('hidden');
+    document.getElementById('loginPass').value='';
+  }
+}
+function fill(u,p){ document.getElementById('loginUser').value=u; document.getElementById('loginPass').value=p; }
+function doLogout(){
+  S={me:null,bldg:'all',floor:'all',dept:'all',filter:'all',section:'desk',sidebar:true,modalDesk:null};
+  document.getElementById('dashPage').classList.add('hidden');
+  document.getElementById('loginPage').classList.remove('hidden');
+  document.getElementById('loginUser').value='';
+  document.getElementById('loginPass').value='';
+}
+
+// ─────────────────────────────────────────
+// DASHBOARD INIT
+// ─────────────────────────────────────────
+function showDash(){
+  document.getElementById('loginPage').classList.add('hidden');
+  document.getElementById('dashPage').classList.remove('hidden');
+  const me=S.me;
+  document.getElementById('hUserName').textContent=me.name;
+  document.getElementById('hUserRole').textContent=roleTxt(me.role);
+  document.getElementById('hUserAvatar').textContent=me.avatar||'👤';
+  if(me.role==='admin'){ document.getElementById('adminNav').classList.remove('hidden'); document.getElementById('addBtn').classList.remove('hidden'); }
+  else { document.getElementById('adminNav').classList.add('hidden'); document.getElementById('addBtn').classList.add('hidden'); }
+  renderTree();
+  setSection('desk');
+}
+
+// ─────────────────────────────────────────
+// BUILDING TREE
+// ─────────────────────────────────────────
+function renderTree(){
+  let h=`<button onclick="nav('all','all','all')" class="nav-item ${S.bldg==='all'?'active':''} w-full text-left px-3 py-2 rounded-lg text-sm">
+    <i class="fas fa-globe mr-2 text-blue-300 text-xs"></i>ทั้งหมด</button>`;
+  DB.buildings.forEach(b=>{
+    const bSel=S.bldg===b.id;
+    h+=`<div class="mt-0.5">
+      <button onclick="nav('${b.id}','all','all')" class="nav-item ${bSel&&S.floor==='all'?'active':''} w-full text-left px-3 py-2 rounded-lg text-sm flex items-center justify-between">
+        <span><i class="fas fa-building mr-2 text-gray-400 text-xs"></i>${b.name}</span>
+        <i class="fas fa-chevron-${bSel?'down':'right'} text-xs opacity-40"></i>
+      </button>`;
+    if(bSel) b.floors.forEach(f=>{
+      const fSel=S.floor===f.id;
+      h+=`<div class="ml-3 mt-0.5">
+        <button onclick="nav('${b.id}','${f.id}','all')" class="nav-item ${fSel&&S.dept==='all'?'active':''} w-full text-left px-3 py-2 rounded-lg text-sm flex items-center justify-between">
+          <span><i class="fas fa-layer-group mr-2 text-gray-300 text-xs"></i>${f.name}</span>
+          <i class="fas fa-chevron-${fSel?'down':'right'} text-xs opacity-40"></i>
+        </button>`;
+      if(fSel) f.depts.forEach(d=>{
+        const dSel=S.dept===d.id;
+        h+=`<div class="ml-3 mt-0.5">
+          <button onclick="nav('${b.id}','${f.id}','${d.id}')" class="nav-item ${dSel?'active':''} w-full text-left px-3 py-2 rounded-lg text-xs">
+            <i class="fas fa-sitemap mr-2 text-gray-200 text-xs"></i>${d.name.replace('แผนก ','')}
+          </button></div>`;
+      });
+      h+=`</div>`;
+    });
+    h+=`</div>`;
+  });
+  document.getElementById('buildTree').innerHTML=h;
+}
+
+function nav(b,f,d){
+  S.bldg=b; S.floor=f; S.dept=d;
+  renderTree(); updateCrumb(); renderDesks();
+}
+
+function updateCrumb(){
+  const b=S.bldg==='all'?'ทุกอาคาร':DB.buildings.find(x=>x.id===S.bldg)?.name||'';
+  let fN='ทุกชั้น',dN='ทุกแผนก',title='ภาพรวมทั้งหมด';
+  if(S.bldg!=='all'){
+    const bO=DB.buildings.find(x=>x.id===S.bldg);
+    if(S.floor!=='all'){
+      const fO=bO?.floors.find(x=>x.id===S.floor);
+      fN=fO?.name||'';
+      if(S.dept!=='all'){
+        const dO=fO?.depts.find(x=>x.id===S.dept);
+        dN=dO?.name||''; title=dN;
+      } else title=fN;
+    } else title=b;
+  }
+  document.getElementById('contTitle').textContent=title;
+  document.getElementById('contCrumb').textContent=`${b} → ${fN} → ${dN}`;
+}
+
+// ─────────────────────────────────────────
+// STATUS FILTER
+// ─────────────────────────────────────────
+function setFilter(f){
+  S.filter=f;
+  ['all','available','occupied','damaged'].forEach(s=>{
+    const id='f'+s.charAt(0).toUpperCase()+s.slice(1);
+    const btn=document.getElementById(id);
+    if(!btn)return;
+    if(s===f) btn.classList.add('active'); else btn.classList.remove('active');
+  });
+  renderDesks();
+}
+
+// ─────────────────────────────────────────
+// DESK GRID
+// ─────────────────────────────────────────
+function renderDesks(){
+  const scoped=scopedDesks();
+  const avail=scoped.filter(d=>d.status==='available').length;
+  const occ  =scoped.filter(d=>d.status==='occupied').length;
+  const dam  =scoped.filter(d=>d.status==='damaged').length;
+  const total=scoped.length;
+
+  document.getElementById('sTotal').textContent=total;
+  document.getElementById('sAvail').textContent=avail;
+  document.getElementById('sOcc').textContent=occ;
+  document.getElementById('sDam').textContent=dam;
+  document.getElementById('cAll').textContent=total;
+  document.getElementById('cAvail').textContent=avail;
+  document.getElementById('cOcc').textContent=occ;
+  document.getElementById('cDam').textContent=dam;
+  document.getElementById('hAvail').textContent=`${avail} ว่าง`;
+  document.getElementById('hOcc').textContent=`${occ} ไม่ว่าง`;
+  document.getElementById('hDam').textContent=`${dam} เสียหาย`;
+
+  const desks=filteredDesks();
+  const grid=document.getElementById('deskGrid');
+  const empty=document.getElementById('emptyMsg');
+
+  if(!desks.length){ grid.innerHTML=''; empty.classList.remove('hidden'); return; }
+  empty.classList.add('hidden');
+
+  // Group by dept if viewing multiple
+  if(S.dept==='all'){
+    const map={};
+    desks.forEach(dk=>{
+      if(!map[dk.dId]) map[dk.dId]={label:`${dk.bName} › ${dk.fName} › ${dk.dName}`, desks:[]};
+      map[dk.dId].desks.push(dk);
+    });
+    let h='';
+    Object.values(map).forEach(g=>{
+      h+=`<div class="col-span-full mt-2 mb-1"><p class="text-xs font-semibold text-gray-400 uppercase tracking-wide">${g.label}</p></div>`;
+      g.desks.forEach(dk=>{ h+=deskCard(dk); });
+      h+=`<div class="col-span-full border-b border-dashed border-gray-200 my-1"></div>`;
+    });
+    grid.innerHTML=h;
+  } else {
+    grid.innerHTML=desks.map(deskCard).join('');
+  }
+}
+
+function deskCard(dk){
+  const u=dk.occupiedBy?userById(dk.occupiedBy):null;
+  const cls={available:'desk-available',occupied:'desk-occupied',damaged:'desk-damaged'}[dk.status];
+  const ico={available:'✅',occupied:'🔴',damaged:'⚠️'}[dk.status];
+  const col={available:'text-emerald-700',occupied:'text-red-700',damaged:'text-amber-700'}[dk.status];
+  const isMe=dk.occupiedBy===S.me?.id;
+  const extra=isMe?' my-desk-ring':'';
+  return `<div class="desk-card ${cls}${extra} rounded-xl p-3 relative select-none" onclick="openDesk('${dk.id}')">
+    ${isMe?`<div class="absolute top-2 right-2 w-2 h-2 rounded-full bg-blue-500 ring-2 ring-white"></div>`:''}
+    <div class="flex items-center justify-between mb-1.5">
+      <span class="font-bold text-gray-700">${dk.number}</span>
+      <span>${ico}</span>
+    </div>
+    <p class="text-xs font-semibold ${col}">${statusTxt(dk.status)}</p>
+    <div class="mt-1.5 flex items-center gap-1 min-h-[18px]">
+      ${u?`<span class="text-sm leading-none">${u.avatar||'👤'}</span><span class="text-xs text-gray-500 truncate">${u.name.split(' ')[0]}</span>`:''}
+    </div>
+  </div>`;
+}
+
+// ─────────────────────────────────────────
+// DESK MODAL
+// ─────────────────────────────────────────
+function openDesk(id){
+  const res=deskById(id);
+  if(!res)return;
+  const {desk:dk,b,f,d}=res;
+  const me=S.me;
+  S.modalDesk=id;
+
+  document.getElementById('mDeskId').textContent=`โต๊ะ ${dk.number}`;
+  document.getElementById('mDeskLoc').textContent=`${b.name} › ${f.name} › ${d.name}`;
+
+  // Color header by status
+  const hc={available:'bg-emerald-50',occupied:'bg-red-50',damaged:'bg-amber-50'}[dk.status];
+  document.getElementById('mHead').className=`p-5 ${hc}`;
+  const ic={available:'🟢',occupied:'🔴',damaged:'⚠️'}[dk.status];
+  document.getElementById('mIcon').textContent=ic;
+
+  // Status badge
+  const bc={available:'badge-available',occupied:'badge-occupied',damaged:'badge-damaged'}[dk.status];
+  const sEl=document.getElementById('mStatus');
+  sEl.className=`text-sm font-semibold px-3 py-1 rounded-full ${bc}`;
+  sEl.textContent=statusTxt(dk.status);
+
+  // User row
+  const userEl=document.getElementById('mUserRow');
+  const u=dk.occupiedBy?userById(dk.occupiedBy):null;
+  if(u){ userEl.style.display='flex'; document.getElementById('mUser').textContent=`${u.avatar||''} ${u.name}`; }
+  else userEl.style.display='none';
+
+  // Notes row
+  const notesEl=document.getElementById('mNotesRow');
+  if(dk.status==='damaged'&&dk.notes){ notesEl.style.display='block'; document.getElementById('mNotes').textContent=dk.notes; }
+  else notesEl.style.display='none';
+
+  // Textarea
+  document.getElementById('mTextRow').style.display='none';
+  document.getElementById('mText').value='';
+
+  // ── Build action buttons ──
+  let html='';
+  const role=me.role;
+
+  if(role==='user'){
+    if(dk.status==='available'){
+      html=`<button onclick="doReserve('${id}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-medium flex items-center justify-center gap-2 transition">
+        <i class="fas fa-bookmark"></i>จองโต๊ะนี้</button>`;
+    } else if(dk.status==='occupied'&&dk.occupiedBy===me.id){
+      html=`<button onclick="doRelease('${id}')" class="w-full bg-slate-600 hover:bg-slate-700 text-white py-3 rounded-xl font-medium flex items-center justify-center gap-2 transition">
+        <i class="fas fa-sign-out-alt"></i>คืนโต๊ะ</button>`;
+    } else if(dk.status==='occupied'){
+      html=`<div class="text-center text-sm text-gray-400 py-2"><i class="fas fa-lock mr-1"></i>โต๊ะนี้ถูกจองแล้ว</div>`;
+    } else {
+      html=`<div class="text-center text-sm text-amber-500 py-2"><i class="fas fa-tools mr-1"></i>โต๊ะนี้อยู่ระหว่างซ่อม</div>`;
+    }
+  }
+
+  else if(role==='maintenance'){
+    if(dk.status!=='damaged'){
+      document.getElementById('mTextRow').style.display='block';
+      html=`<button onclick="doDamage('${id}')" class="w-full bg-amber-500 hover:bg-amber-600 text-white py-3 rounded-xl font-medium flex items-center justify-center gap-2 transition">
+        <i class="fas fa-exclamation-triangle"></i>แจ้งเสียหาย</button>`;
+    } else {
+      html=`<button onclick="doRepair('${id}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-medium flex items-center justify-center gap-2 transition">
+        <i class="fas fa-wrench"></i>ซ่อมเสร็จ — คืนสถานะว่าง</button>`;
+    }
+  }
+
+  else if(role==='admin'){
+    if(dk.status==='available'){
+      html+=`<button onclick="doReserve('${id}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-medium flex items-center justify-center gap-2 transition">
+        <i class="fas fa-bookmark"></i>จองโต๊ะนี้</button>`;
+    }
+    if(dk.status==='occupied'){
+      html+=`<button onclick="adminForceRelease('${id}')" class="w-full bg-orange-500 hover:bg-orange-600 text-white py-3 rounded-xl font-medium flex items-center justify-center gap-2 transition">
+        <i class="fas fa-unlock"></i>บังคับคืนโต๊ะ</button>`;
+    }
+    if(dk.status!=='damaged'){
+      document.getElementById('mTextRow').style.display='block';
+      html+=`<button onclick="doDamage('${id}')" class="w-full bg-amber-500 hover:bg-amber-600 text-white py-3 rounded-xl font-medium flex items-center justify-center gap-2 transition mt-1">
+        <i class="fas fa-exclamation-triangle"></i>แจ้งเสียหาย</button>`;
+    } else {
+      html+=`<button onclick="doRepair('${id}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-medium flex items-center justify-center gap-2 transition">
+        <i class="fas fa-wrench"></i>ซ่อมเสร็จ — คืนสถานะว่าง</button>`;
+    }
+    html+=`<button onclick="adminDelete('${id}')" class="w-full bg-red-50 hover:bg-red-100 text-red-600 py-2.5 rounded-xl font-medium flex items-center justify-center gap-2 transition text-sm mt-1">
+      <i class="fas fa-trash"></i>ลบโต๊ะ</button>`;
+  }
+
+  document.getElementById('mActions').innerHTML=html;
+  document.getElementById('deskModal').classList.remove('hidden');
+}
+
+function closeDesk(){ document.getElementById('deskModal').classList.add('hidden'); S.modalDesk=null; }
+
+// ─────────────────────────────────────────
+// DESK ACTIONS
+// ─────────────────────────────────────────
+function doReserve(id){
+  const already=allDesks().find(d=>d.occupiedBy===S.me.id);
+  if(already){ toast(`คุณมีโต๊ะที่จองอยู่แล้ว: ${already.number}`,'warn'); closeDesk(); return; }
+  const r=deskById(id); if(!r)return;
+  r.desk.status='occupied'; r.desk.occupiedBy=S.me.id; r.desk.ts=now();
+  saveDB(); closeDesk(); renderDesks(); toast(`จองโต๊ะ ${r.desk.number} สำเร็จ!`,'ok');
+}
+
+function doRelease(id){
+  const r=deskById(id); if(!r)return;
+  r.desk.status='available'; r.desk.occupiedBy=null; r.desk.ts=now();
+  saveDB(); closeDesk(); renderDesks(); toast(`คืนโต๊ะ ${r.desk.number} สำเร็จ`,'ok');
+}
+
+function adminForceRelease(id){
+  const r=deskById(id); if(!r)return;
+  const who=r.desk.occupiedBy?userById(r.desk.occupiedBy)?.name:'';
+  r.desk.status='available'; r.desk.occupiedBy=null; r.desk.ts=now();
+  saveDB(); closeDesk(); renderDesks(); toast(`บังคับคืนโต๊ะ ${r.desk.number} จาก ${who}`,'ok');
+}
+
+function doDamage(id){
+  const r=deskById(id); if(!r)return;
+  const txt=document.getElementById('mText').value.trim()||'รอการตรวจสอบ';
+  r.desk.status='damaged'; r.desk.occupiedBy=null; r.desk.notes=txt;
+  r.desk.reportedBy=S.me.id; r.desk.ts=now();
+  saveDB(); closeDesk(); renderDesks(); toast(`แจ้งเสียหายโต๊ะ ${r.desk.number} แล้ว`,'warn');
+}
+
+function doRepair(id){
+  const r=deskById(id); if(!r)return;
+  r.desk.status='available'; r.desk.notes=''; r.desk.reportedBy=null; r.desk.ts=now();
+  saveDB(); closeDesk(); renderDesks(); toast(`ซ่อมโต๊ะ ${r.desk.number} เสร็จแล้ว!`,'ok');
+}
+
+function adminDelete(id){
+  if(!confirm('ต้องการลบโต๊ะนี้ออกจากระบบ?'))return;
+  for(const b of DB.buildings)for(const f of b.floors)for(const d of f.depts){
+    const i=d.desks.findIndex(x=>x.id===id);
+    if(i!==-1){ const num=d.desks[i].number; d.desks.splice(i,1);
+      saveDB(); closeDesk(); renderDesks(); renderTree(); toast(`ลบโต๊ะ ${num} แล้ว`,'ok'); return; }
+  }
+}
+
+// ─────────────────────────────────────────
+// ADD DESK MODAL
+// ─────────────────────────────────────────
+function openAddModal(){
+  const sel=document.getElementById('aBldg');
+  sel.innerHTML=DB.buildings.map(b=>`<option value="${b.id}">${b.name}</option>`).join('');
+  refreshFloor(); document.getElementById('addModal').classList.remove('hidden');
+}
+function closeAdd(){ document.getElementById('addModal').classList.add('hidden'); }
+function refreshFloor(){
+  const bId=document.getElementById('aBldg').value;
+  const b=DB.buildings.find(x=>x.id===bId);
+  document.getElementById('aFloor').innerHTML=(b?.floors||[]).map(f=>`<option value="${f.id}">${f.name}</option>`).join('');
+  refreshDept();
+}
+function refreshDept(){
+  const bId=document.getElementById('aBldg').value;
+  const fId=document.getElementById('aFloor').value;
+  const b=DB.buildings.find(x=>x.id===bId);
+  const f=b?.floors.find(x=>x.id===fId);
+  document.getElementById('aDept').innerHTML=(f?.depts||[]).map(d=>`<option value="${d.id}">${d.name}</option>`).join('');
+}
+function confirmAdd(){
+  const bId=document.getElementById('aBldg').value;
+  const fId=document.getElementById('aFloor').value;
+  const dId=document.getElementById('aDept').value;
+  const cnt=parseInt(document.getElementById('aCount').value)||1;
+  const res=deptById(dId); if(!res)return;
+  const {d}=res; const existing=d.desks.length;
+  for(let i=0;i<cnt;i++){
+    const num=String(existing+i+1).padStart(3,'0');
+    d.desks.push({id:`${dId}-D${num}`,number:`D${num}`,status:'available',occupiedBy:null,notes:'',reportedBy:null,ts:now()});
+  }
+  saveDB(); closeAdd(); nav(bId,fId,dId); toast(`เพิ่ม ${cnt} โต๊ะใน ${d.name} แล้ว`,'ok');
+}
+
+// ─────────────────────────────────────────
+// SECTIONS
+// ─────────────────────────────────────────
+function setSection(s){
+  S.section=s;
+  ['Desk','Map','Report','Users','Overview'].forEach(x=>{
+    document.getElementById(`sec${x}`)?.classList.add('hidden');
+  });
+  document.getElementById(`sec${s.charAt(0).toUpperCase()+s.slice(1)}`)?.classList.remove('hidden');
+
+  // Update tabs
+  ['Desk','Map','Report'].forEach(x=>{
+    const t=document.getElementById(`tab${x}`);
+    if(!t)return;
+    if(x.toLowerCase()===s){ t.classList.add('bg-white','shadow-sm','text-gray-700'); t.classList.remove('text-gray-500'); }
+    else { t.classList.remove('bg-white','shadow-sm','text-gray-700'); t.classList.add('text-gray-500'); }
+  });
+
+  if(s==='desk'){ updateCrumb(); renderDesks(); }
+  else if(s==='map') renderMap();
+  else if(s==='report') renderReport();
+  else if(s==='users') renderUsers();
+  else if(s==='overview') renderOverview();
+}
+
+// ─────────────────────────────────────────
+// MAP VIEW
+// ─────────────────────────────────────────
+function renderMap(){
+  const b = S.bldg!=='all' ? DB.buildings.find(x=>x.id===S.bldg) : DB.buildings[0];
+  const f = S.floor!=='all' ? b?.floors.find(x=>x.id===S.floor) : b?.floors[0];
+  const mc=document.getElementById('mapContent');
+  if(!b||!f){ mc.innerHTML='<p class="text-gray-400 text-center py-8">เลือกอาคาร/ชั้นจากแถบด้านซ้าย</p>'; return; }
+
+  let h=`<h3 class="font-bold text-gray-700 mb-4 text-base">${b.name} — ${f.name}</h3>`;
+  f.depts.forEach(d=>{
+    h+=`<div class="mb-6"><p class="text-sm font-semibold text-gray-500 mb-2">${d.name}</p>
+      <div class="flex flex-wrap gap-2">`;
+    d.desks.forEach(dk=>{
+      const col={available:'bg-emerald-400 hover:bg-emerald-500',occupied:'bg-red-400 hover:bg-red-500',damaged:'bg-amber-400 hover:bg-amber-500'}[dk.status];
+      const u=dk.occupiedBy?userById(dk.occupiedBy):null;
+      const tt=`${dk.number}${u?' — '+u.name:''}`;
+      h+=`<div onclick="openDesk('${dk.id}')" title="${tt}" class="cursor-pointer ${col} text-white rounded-lg w-11 h-11 flex flex-col items-center justify-center shadow-sm transition select-none">
+        <i class="fas fa-chair text-xs"></i>
+        <span class="text-xs font-bold mt-0.5">${dk.number.replace('D','')}</span>
+      </div>`;
+    });
+    h+=`</div></div>`;
+  });
+  h+=`<div class="flex flex-wrap gap-4 mt-4 pt-4 border-t border-gray-100 text-xs text-gray-500">
+    <span class="flex items-center gap-1"><span class="w-4 h-4 rounded bg-emerald-400 inline-block"></span>ว่าง</span>
+    <span class="flex items-center gap-1"><span class="w-4 h-4 rounded bg-red-400 inline-block"></span>ไม่ว่าง</span>
+    <span class="flex items-center gap-1"><span class="w-4 h-4 rounded bg-amber-400 inline-block"></span>เสียหาย</span>
+  </div>`;
+  mc.innerHTML=h;
+}
+
+// ─────────────────────────────────────────
+// REPORT
+// ─────────────────────────────────────────
+function renderReport(){
+  const all=allDesks();
+  const total=all.length, avail=all.filter(d=>d.status==='available').length;
+  const occ=all.filter(d=>d.status==='occupied').length, dam=all.filter(d=>d.status==='damaged').length;
+  const rate=total?Math.round(occ/total*100):0;
+
+  let bRows='';
+  DB.buildings.forEach(b=>{
+    const bd=all.filter(d=>d.bId===b.id);
+    const ba=bd.filter(d=>d.status==='available').length;
+    const bo=bd.filter(d=>d.status==='occupied').length;
+    const bdm=bd.filter(d=>d.status==='damaged').length;
+    const br=bd.length?Math.round(bo/bd.length*100):0;
+    bRows+=`<div class="flex items-center gap-4 p-3 hover:bg-gray-50 rounded-xl">
+      <div class="flex-1 min-w-0">
+        <p class="font-medium text-gray-800 text-sm">${b.name}</p>
+        <p class="text-xs text-gray-400">${bd.length} โต๊ะ</p>
+      </div>
+      <div class="flex gap-3 text-xs whitespace-nowrap">
+        <span class="text-emerald-600 font-medium">${ba} ว่าง</span>
+        <span class="text-red-500 font-medium">${bo} ใช้</span>
+        <span class="text-amber-500 font-medium">${bdm} เสียหาย</span>
+      </div>
+      <div class="w-24 flex-shrink-0">
+        <div class="flex items-center gap-1">
+          <div class="flex-1 bg-gray-200 rounded-full h-1.5"><div class="bg-blue-500 rounded-full h-1.5" style="width:${br}%"></div></div>
+          <span class="text-xs text-gray-400 w-8 text-right">${br}%</span>
+        </div>
+      </div>
+    </div>`;
+  });
+
+  const damaged=all.filter(d=>d.status==='damaged');
+  let dmRows=damaged.map(dk=>{
+    const rep=dk.reportedBy?userById(dk.reportedBy):null;
+    return `<tr class="hover:bg-gray-50 cursor-pointer border-b border-gray-50 last:border-0" onclick="openDesk('${dk.id}')">
+      <td class="px-4 py-3 text-sm font-medium text-gray-800">${dk.number}</td>
+      <td class="px-4 py-3 text-sm text-gray-500">${dk.bName} › ${dk.dName}</td>
+      <td class="px-4 py-3 text-sm text-gray-500">${dk.notes||'-'}</td>
+      <td class="px-4 py-3 text-sm text-gray-500">${rep?`${rep.avatar||''} ${rep.name}`:'-'}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('reportContent').innerHTML=`
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+      <div class="bg-white rounded-xl p-4 shadow-sm text-center"><p class="text-3xl font-bold text-gray-800">${total}</p><p class="text-xs text-gray-400 mt-1">โต๊ะทั้งหมด</p></div>
+      <div class="bg-white rounded-xl p-4 shadow-sm text-center"><p class="text-3xl font-bold text-emerald-600">${avail}</p><p class="text-xs text-gray-400 mt-1">ว่าง</p></div>
+      <div class="bg-white rounded-xl p-4 shadow-sm text-center"><p class="text-3xl font-bold text-red-500">${occ}</p><p class="text-xs text-gray-400 mt-1">ไม่ว่าง</p></div>
+      <div class="bg-white rounded-xl p-4 shadow-sm text-center"><p class="text-3xl font-bold text-blue-600">${rate}%</p><p class="text-xs text-gray-400 mt-1">อัตราใช้งาน</p></div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 mb-4">
+      <div class="p-4 border-b border-gray-100"><h3 class="font-semibold text-gray-800">สรุปตามอาคาร</h3></div>
+      <div class="p-2">${bRows}</div>
+    </div>
+    ${damaged.length?`
+    <div class="bg-white rounded-xl shadow-sm border border-amber-100 overflow-hidden">
+      <div class="p-4 bg-amber-50 border-b border-amber-100">
+        <h3 class="font-semibold text-amber-800"><i class="fas fa-exclamation-triangle mr-2"></i>รายการโต๊ะรอซ่อม (${dam})</h3>
+      </div>
+      <table class="w-full">
+        <thead><tr class="bg-gray-50 text-xs font-semibold text-gray-500 uppercase">
+          <th class="px-4 py-2 text-left">โต๊ะ</th><th class="px-4 py-2 text-left">ตำแหน่ง</th>
+          <th class="px-4 py-2 text-left">สาเหตุ</th><th class="px-4 py-2 text-left">ผู้แจ้ง</th>
+        </tr></thead>
+        <tbody>${dmRows}</tbody>
+      </table>
+    </div>`:`
+    <div class="bg-white rounded-xl shadow-sm p-8 text-center text-gray-400">
+      <i class="fas fa-check-circle text-4xl text-emerald-400 mb-2 block"></i>ไม่มีโต๊ะที่เสียหาย ✨
+    </div>`}`;
+}
+
+// ─────────────────────────────────────────
+// USERS (admin)
+// ─────────────────────────────────────────
+function renderUsers(){
+  const rows=DB.users.map(u=>{
+    const myDk=allDesks().find(d=>d.occupiedBy===u.id);
+    const rb={admin:'badge-admin',user:'badge-user',maintenance:'badge-maintenance'}[u.role]||'badge-user';
+    return `<tr class="border-b border-gray-50 hover:bg-gray-50">
+      <td class="px-4 py-3"><div class="flex items-center gap-2">
+        <span class="text-xl">${u.avatar||'👤'}</span>
+        <div><p class="text-sm font-medium text-gray-800">${u.name}</p><p class="text-xs text-gray-400">@${u.username}</p></div>
+      </div></td>
+      <td class="px-4 py-3"><span class="text-xs px-2.5 py-1 rounded-full font-medium ${rb}">${roleTxt(u.role)}</span></td>
+      <td class="px-4 py-3 text-sm text-gray-500">${u.dept}</td>
+      <td class="px-4 py-3 text-sm">${myDk?`<span class="text-blue-600 font-medium cursor-pointer hover:underline" onclick="openDesk('${myDk.id}')">${myDk.number}</span>`:`<span class="text-gray-300">ไม่มี</span>`}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('usersContent').innerHTML=`
+    <table class="w-full">
+      <thead><tr class="bg-gray-50 text-xs font-semibold text-gray-500 uppercase border-b border-gray-100">
+        <th class="px-4 py-3 text-left">ผู้ใช้งาน</th><th class="px-4 py-3 text-left">สิทธิ์</th>
+        <th class="px-4 py-3 text-left">แผนก</th><th class="px-4 py-3 text-left">โต๊ะปัจจุบัน</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+// ─────────────────────────────────────────
+// OVERVIEW (admin)
+// ─────────────────────────────────────────
+function renderOverview(){
+  let h='';
+  DB.buildings.forEach(b=>{
+    const bd=allDesks().filter(d=>d.bId===b.id);
+    h+=`<div class="bg-white rounded-xl shadow-sm border border-gray-100 mb-4 overflow-hidden">
+      <div class="p-4 bg-blue-50 border-b border-blue-100 flex items-center justify-between">
+        <h3 class="font-bold text-blue-800"><i class="fas fa-building mr-2 text-blue-400"></i>${b.name}</h3>
+        <span class="text-xs text-blue-500 font-medium">${bd.length} โต๊ะ</span>
+      </div>`;
+    b.floors.forEach(f=>{
+      h+=`<div class="border-b border-gray-50 last:border-0">
+        <div class="px-4 py-2.5 bg-gray-50/50 flex items-center gap-2">
+          <i class="fas fa-layer-group text-gray-300 text-xs"></i>
+          <span class="text-sm font-semibold text-gray-600">${f.name}</span>
+        </div>`;
+      f.depts.forEach(d=>{
+        const a=d.desks.filter(x=>x.status==='available').length;
+        const o=d.desks.filter(x=>x.status==='occupied').length;
+        const dm=d.desks.filter(x=>x.status==='damaged').length;
+        h+=`<div class="px-6 py-2.5 flex items-center justify-between border-t border-gray-50">
+          <div class="flex items-center gap-2">
+            <i class="fas fa-sitemap text-gray-200 text-xs"></i>
+            <span class="text-sm text-gray-700">${d.name}</span>
+            <span class="text-xs text-gray-300">${d.desks.length} โต๊ะ</span>
+          </div>
+          <div class="flex gap-3 text-xs">
+            <span class="text-emerald-500 font-medium">${a} ✅</span>
+            <span class="text-red-500 font-medium">${o} 🔴</span>
+            <span class="text-amber-500 font-medium">${dm} ⚠️</span>
+          </div>
+        </div>`;
+      });
+      h+=`</div>`;
+    });
+    h+=`</div>`;
+  });
+  document.getElementById('overviewContent').innerHTML=h;
+}
+
+// ─────────────────────────────────────────
+// SIDEBAR TOGGLE
+// ─────────────────────────────────────────
+function toggleSidebar(){
+  S.sidebar=!S.sidebar;
+  document.getElementById('sidebar').classList.toggle('hidden',!S.sidebar);
+}
+
+// ─────────────────────────────────────────
+// TOAST
+// ─────────────────────────────────────────
+let _tT;
+function toast(msg,type='ok'){
+  const ic={ok:'fa-check-circle text-emerald-400',warn:'fa-exclamation-circle text-amber-400',err:'fa-times-circle text-red-400'};
+  document.getElementById('toastIcon').className=`fas ${ic[type]||ic.ok} text-lg`;
+  document.getElementById('toastMsg').textContent=msg;
+  document.getElementById('toast').classList.remove('hidden');
+  clearTimeout(_tT); _tT=setTimeout(()=>document.getElementById('toast').classList.add('hidden'),3200);
+}
+
+// ─────────────────────────────────────────
+// UTILS
+// ─────────────────────────────────────────
+function now(){ return new Date().toISOString(); }
+
+// Keyboard
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape') closeDesk();
+});
+['loginUser','loginPass'].forEach(id=>{
+  document.getElementById(id)?.addEventListener('keypress',e=>{ if(e.key==='Enter') doLogin(); });
+});
+
+// ─────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────
+loadDB();
+updateCrumb();
+</script>
+</body>
+</html>
